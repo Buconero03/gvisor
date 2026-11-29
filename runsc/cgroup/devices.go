@@ -25,7 +25,6 @@ import (
 	"strings"
 
 	"golang.org/x/sys/unix"
-	"gvisor.dev/gvisor/pkg/log"
 )
 
 // DeviceAny matches any device major or minor number in a DeviceRule.
@@ -133,13 +132,6 @@ func (c *cgroupV2) AllowDevices(rules []DeviceRule) error {
 	}
 	prog, err := bpfProgLoad(insns)
 	if err != nil {
-		// Loading a device filter requires capabilities in the initial user
-		// namespace. A runtime in a nested user namespace can still configure
-		// resource limits in its delegated cgroup.
-		if errors.Is(err, unix.EPERM) && inNestedUserNamespace() {
-			log.Warningf("Skipping device cgroup filter for %q in a non-initial user namespace: %v", dir.Name(), err)
-			return nil
-		}
 		return fmt.Errorf("loading device filter: %w", err)
 	}
 	defer unix.Close(prog)
@@ -156,23 +148,6 @@ func (c *cgroupV2) AllowDevices(rules []DeviceRule) error {
 		return err
 	}
 	return unix.Fsetxattr(target, devicesXattr, data, 0)
-}
-
-// inNestedUserNamespace reports whether the calling thread is in a user
-// namespace other than the initial one.
-func inNestedUserNamespace() bool {
-	f, err := os.Open("/proc/thread-self/ns/user")
-	if err != nil {
-		return false
-	}
-	defer f.Close()
-	fd := int(f.Fd())
-	if typ, err := unix.IoctlRetInt(fd, unix.NS_GET_NSTYPE); err != nil || typ != unix.CLONE_NEWUSER {
-		return false
-	}
-	const userNSInitIno = 0xeffffffd // USER_NS_INIT_INO from linux/nsfs.h.
-	var stat unix.Stat_t
-	return unix.Fstat(fd, &stat) == nil && stat.Ino != userNSInitIno
 }
 
 // readDeviceState returns the state recorded on the cgroup directory fd, or

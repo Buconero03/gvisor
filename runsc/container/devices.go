@@ -27,6 +27,7 @@ import (
 	specs "github.com/opencontainers/runtime-spec/specs-go"
 	"golang.org/x/sys/unix"
 	"gvisor.dev/gvisor/pkg/abi/nvgpu"
+	"gvisor.dev/gvisor/pkg/log"
 	"gvisor.dev/gvisor/pkg/sentry/platform/platformdesc"
 	"gvisor.dev/gvisor/runsc/cgroup"
 	"gvisor.dev/gvisor/runsc/config"
@@ -165,12 +166,20 @@ func allowDevices(conf *config.Config, cg cgroup.Cgroup, spec *specs.Spec) error
 	if cg == nil {
 		return nil
 	}
+	if conf.DeviceCgroup == config.DeviceCgroupSkip {
+		log.Warningf("SECURITY: Skipping sandbox device cgroup rules (--device-cgroup=skip)")
+		return nil
+	}
 	rules, err := sandboxDeviceRules(conf, spec)
 	if err != nil {
 		return err
 	}
 	if err := cg.AllowDevices(rules); err != nil {
-		return handleCgroupInstallErr(conf, "device cgroup", err)
+		if conf.DeviceCgroup == config.DeviceCgroupBestEffort {
+			log.Warningf("SECURITY: Could not apply sandbox device cgroup rules (--device-cgroup=best-effort): %v", err)
+			return nil
+		}
+		return fmt.Errorf("configuring device cgroup: %w", err)
 	}
 	return nil
 }
