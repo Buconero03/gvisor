@@ -403,7 +403,8 @@ type Cgroup interface {
 	Join() (func(), error)
 	// AllowDevices lets processes in the cgroup access the devices matched by
 	// rules, besides those allowed by earlier calls from any process. Other
-	// devices are denied.
+	// devices are denied. On cgroup v2, the filter is skipped if loading
+	// it fails with EPERM in a nested user namespace.
 	AllowDevices(rules []DeviceRule) error
 	CloneIntoCgroup() (*os.File, error)
 	CPUQuota() (int64, error)
