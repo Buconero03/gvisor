@@ -1020,6 +1020,11 @@ func (p *DeviceCgroupPolicy) Set(v string) error {
 	return nil
 }
 
+// Ptr returns a pointer to a copy of p.
+func (p DeviceCgroupPolicy) Ptr() *DeviceCgroupPolicy {
+	return &p
+}
+
 // Get implements flag.Getter.
 func (p *DeviceCgroupPolicy) Get() any { return *p }
 
