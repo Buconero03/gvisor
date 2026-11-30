@@ -36,6 +36,7 @@ go_test(
     srcs = [
         "cgroup_test.go",
         "cgroup_v2_test.go",
+        "device_filter_load_policy_test.go",
         "devices_test.go",
         "systemd_test.go",
     ],

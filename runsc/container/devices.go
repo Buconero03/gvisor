@@ -160,6 +160,41 @@ func parseDeviceMajors(r io.Reader, names []string) ([]int64, error) {
 	return majors, s.Err()
 }
 
+// initialUserNamespaceInode is Linux's initial user namespace inode.
+const initialUserNamespaceInode uint64 = 0xEFFFFFFD
+
+// canFallbackDeviceFilterLoad accepts only an identified BPF load EPERM
+// in a non-initial user namespace, with explicit policy opt-in.
+func canFallbackDeviceFilterLoad(
+	policy config.DeviceCgroupPolicy,
+	err error,
+	inode uint64,
+) bool {
+	return policy == config.DeviceCgroupBestEffort &&
+		inode != 0 &&
+		inode != initialUserNamespaceInode &&
+		errors.Is(err, cgroup.ErrDeviceFilterLoad) &&
+		errors.Is(err, unix.EPERM)
+}
+
+func canFallbackDeviceFilterInUserNS(
+	policy config.DeviceCgroupPolicy,
+	err error,
+) bool {
+	if policy != config.DeviceCgroupBestEffort ||
+		!errors.Is(err, cgroup.ErrDeviceFilterLoad) ||
+		!errors.Is(err, unix.EPERM) {
+		return false
+	}
+
+	var st unix.Stat_t
+	if statErr := unix.Stat("/proc/self/ns/user", &st); statErr != nil {
+		return false
+	}
+
+	return canFallbackDeviceFilterLoad(policy, err, st.Ino)
+}
+
 // allowDevices extends the sandbox cgroup cg with the host devices that the
 // sandbox opens on behalf of a container with the given spec.
 func allowDevices(conf *config.Config, cg cgroup.Cgroup, spec *specs.Spec) error {
@@ -174,9 +209,25 @@ func allowDevices(conf *config.Config, cg cgroup.Cgroup, spec *specs.Spec) error
 	if err != nil {
 		return err
 	}
+	return applySandboxDeviceRules(conf.DeviceCgroup, cg, rules, canFallbackDeviceFilterInUserNS)
+}
+
+// applySandboxDeviceRules applies device rules and handles errors
+// according to the selected policy.
+func applySandboxDeviceRules(
+	policy config.DeviceCgroupPolicy,
+	cg cgroup.Cgroup,
+	rules []cgroup.DeviceRule,
+	shouldFallback func(config.DeviceCgroupPolicy, error) bool,
+) error {
 	if err := cg.AllowDevices(rules); err != nil {
-		if conf.DeviceCgroup == config.DeviceCgroupBestEffort {
-			log.Warningf("SECURITY: Could not apply sandbox device cgroup rules (--device-cgroup=%s): %v", conf.DeviceCgroup, err)
+		if shouldFallback(policy, err) {
+			log.Warningf(
+				"SECURITY: sandbox device BPF filter not installed; "+
+					"device confinement may be weakened; "+
+					"external device restrictions have not been verified: %v",
+				err,
+			)
 			return nil
 		}
 		return fmt.Errorf("configuring device cgroup: %w", err)

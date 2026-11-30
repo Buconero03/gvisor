@@ -105,6 +105,23 @@ type deviceState struct {
 	Filter uint32 `json:"filter"`
 }
 
+// ErrDeviceFilterLoad identifies a failure while loading the
+// sandbox's cgroup device BPF program.
+var ErrDeviceFilterLoad = errors.New("loading device filter")
+
+// loadDeviceFilter preserves the underlying errno so callers can
+// distinguish a BPF load failure from other cgroup operations.
+func loadDeviceFilter(
+	insns []insn,
+	loader func([]insn) (int, error),
+) (int, error) {
+	fd, err := loader(insns)
+	if err != nil {
+		return -1, fmt.Errorf("%w: %w", ErrDeviceFilterLoad, err)
+	}
+	return fd, nil
+}
+
 // AllowDevices implements Cgroup.AllowDevices.
 func (c *cgroupV2) AllowDevices(rules []DeviceRule) error {
 	dir, err := os.Open(c.MakePath(""))
@@ -130,9 +147,9 @@ func (c *cgroupV2) AllowDevices(rules []DeviceRule) error {
 	if err != nil {
 		return err
 	}
-	prog, err := bpfProgLoad(insns)
+	prog, err := loadDeviceFilter(insns, bpfProgLoad)
 	if err != nil {
-		return fmt.Errorf("loading device filter: %w", err)
+		return err
 	}
 	defer unix.Close(prog)
 	id, err := bpfProgID(prog)

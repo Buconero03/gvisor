@@ -54,6 +54,8 @@ go_test(
         "console_test.go",
         "container_save_restore_test.go",
         "container_test.go",
+        "device_cgroup_hardening_test.go",
+        "device_cgroup_flow_test.go",
         "devices_test.go",
         "fscheckpoint_cordon_test.go",
         "metric_server_test.go",
