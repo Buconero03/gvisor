@@ -167,7 +167,7 @@ func allowDevices(conf *config.Config, cg cgroup.Cgroup, spec *specs.Spec) error
 		return nil
 	}
 	if conf.DeviceCgroup == config.DeviceCgroupSkip {
-		log.Warningf("SECURITY: Skipping sandbox device cgroup rules (--device-cgroup=skip)")
+		log.Warningf("SECURITY: Skipping sandbox device cgroup rules (--device-cgroup=%s)", conf.DeviceCgroup)
 		return nil
 	}
 	rules, err := sandboxDeviceRules(conf, spec)
@@ -176,7 +176,7 @@ func allowDevices(conf *config.Config, cg cgroup.Cgroup, spec *specs.Spec) error
 	}
 	if err := cg.AllowDevices(rules); err != nil {
 		if conf.DeviceCgroup == config.DeviceCgroupBestEffort {
-			log.Warningf("SECURITY: Could not apply sandbox device cgroup rules (--device-cgroup=best-effort): %v", err)
+			log.Warningf("SECURITY: Could not apply sandbox device cgroup rules (--device-cgroup=%s): %v", conf.DeviceCgroup, err)
 			return nil
 		}
 		return fmt.Errorf("configuring device cgroup: %w", err)

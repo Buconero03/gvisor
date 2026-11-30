@@ -2613,7 +2613,7 @@ func (c *Container) setupCgroupForSubcontainer(conf *config.Config, spec *specs.
 	// behavior for v1 / non-systemd v2.
 	if err := cgroup.InstallSubcontainerCompatDir(cg, spec.Linux.Resources); err != nil {
 		if conf.Rootless && (errors.Is(err, os.ErrPermission) || errors.Is(err, unix.EROFS)) {
-			log.Warningf("Skipping subcontainer cgroup configuration in rootless mode: %v", err)
+			log.Warningf("SECURITY: Skipping subcontainer compatibility cgroup setup in rootless mode: %v", err)
 			return nil, nil
 		}
 		return nil, fmt.Errorf("configuring subcontainer cgroup: %w", err)

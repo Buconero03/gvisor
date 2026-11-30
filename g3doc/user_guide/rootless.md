@@ -86,9 +86,10 @@ non-root user and explicitly specify the user namespace mappings within the OCI
 On cgroup v2, a rootless runtime may have permission to set memory and CPU
 limits but lack permission to install a device filter. By default, `runsc`
 refuses to start if it cannot install the filter. With
-`--device-cgroup=best-effort`, the sandbox can start with its resource limits,
-but the parent cgroup may allow the sandbox and gofer to access more host
-devices.
+`--device-cgroup=best-effort`, the sandbox can keep its resource limits and
+start without the filter. This weakens isolation because the sandbox and gofer
+may be able to access more host devices. Running rootful with the filter
+enforced provides stronger device isolation.
 
 For containerd, set `device-cgroup = "best-effort"` under `[runsc_config]` in
 the [runsc shim configuration](/docs/user_guide/containerd/configuration/).
